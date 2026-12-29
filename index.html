@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cycle Time Histogram &amp; Throughput</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <h1>Cycle Time Histogram &amp; Throughput Dashboard</h1>
+  <p id="file-summary" hidden>Showing <strong id="fileName"></strong></p>
+  <button type="button" id="drop-area">Drop a .xlsx or .csv file here, or click to choose a file</button>
+  <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
+  <p id="status" role="status">Use a header row followed by ticket name, start date and end date.</p>
+
+  <main>
+    <section id="histogram">
+      <h2>Cycle Time Histogram</h2>
+      <div id="controls" class="controls">
+        <label>Percentile <input type="number" id="percentileInput" value="80" min="1" max="100" required></label>
+        <label>Buckets <input type="number" id="bucketCountInput" value="5" min="1" max="20" required></label>
+        <label><input type="checkbox" id="includeWeekendsCheckbox"> Include Weekends</label>
+      </div>
+      <div class="plot">
+        <canvas id="histogramChart" aria-label="Ticket count by cycle time in days"></canvas>
+        <p hidden role="status">All tickets are excluded. Uncheck a ticket below to restore it.</p>
+      </div>
+      <div id="tabs" class="tabs" role="group" aria-label="Cycle time ranges in days"></div>
+      <div id="tabContents" class="ticket-list"></div>
+    </section>
+    <section id="throughput">
+      <h2>Throughput</h2>
+      <div class="controls">
+        <label>Weeks per bucket <input type="number" id="weeksPerBucket" value="2" min="1" max="5200" required></label>
+        <label>Average over last <input type="number" id="averageBuckets" value="3" min="1" max="6" required> buckets</label>
+      </div>
+      <div class="plot">
+        <canvas id="throughputChart" aria-label="Completed tickets in the last six periods"></canvas>
+        <p hidden role="status">All tickets are excluded. Uncheck a ticket below to restore it.</p>
+      </div>
+      <div id="throughputTabs" class="tabs" role="group" aria-label="Completion date ranges"></div>
+      <div id="throughputContents" class="ticket-list"></div>
+    </section>
+  </main>
+
+  <script src="vendor/xlsx.js"></script>
+  <script src="vendor/papa.js"></script>
+  <script src="vendor/chart.js"></script>
+  <script src="vendor/annotation.js"></script>
+  <script src="src/import.js"></script>
+  <script src="src/metrics.js"></script>
+  <script src="src/charts.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
