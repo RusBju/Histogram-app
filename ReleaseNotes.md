@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026-12-29 13:35 - Review skipped import rows
+
+- Click the skipped-row count after a CSV or Excel import to see the original values and row numbers.
+- Find missing or invalid fields by their highlights and read why each ticket was skipped.
+- Review the skipped rows even when no tickets could be imported. The previous charts stay visible.
+
 ## 2026-12-29 13:20 EET — Configurable columns and Odoo links
 
 - Choose which name, start and end columns take priority in CSV and Excel exports. Edit the settings in `config.js` or near the top of the standalone dashboard.

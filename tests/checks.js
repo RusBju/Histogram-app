@@ -165,12 +165,58 @@ test('UTF-8 BOM, semicolons, escaped quotes, multiline fields and Jira month nam
   const data = await csv('\uFEFFsep=;\r\nName;Start;End\r\n"Üks; ""kaks""\r\nkolm";01/Jan/25 9:05 AM;09/Jan/25 12:45 PM');
   equal(data.tickets, [{ ...ticket(2, 10), name: 'Üks; "kaks"\r\nkolm' }]);
   equal(await csv('Name\tStart\tEnd\nA\t01/01/2025\t09/01/2025'),
-    { tickets: [ticket(2, 10)], skipped: 0, reversed: 0 });
+    { tickets: [ticket(2, 10)], skipped: null, reversed: 0 });
 });
 
 test('Incomplete and impossible dates are skipped, reversed dates are retained', async () => {
   const data = await csv('Name,Start,End\nA,03.01.2025,01.01.2025\nB,,01.01.2025\nC,31.02.2025,01.03.2025');
-  equal(data, { tickets: [ticket(4, 2)], skipped: 2, reversed: 1 });
+  equal(data.tickets, [ticket(4, 2)]);
+  equal(data.reversed, 1);
+  equal(data.skipped.headers, ['Name', 'Start', 'End']);
+  equal(data.skipped.rows, [
+    { number: 3, values: ['B', '', '01.01.2025'], issues: [{ column: 1, reason: 'Missing start date' }] },
+    { number: 4, values: ['C', '31.02.2025', '01.03.2025'], issues: [{ column: 1, reason: 'Invalid start date' }] }
+  ]);
+});
+
+test('CSV diagnostics preserve original fields, blank lines, multiline content and multiple issues', async () => {
+  const data = await csv('sep=;\r\nNimi;Start;End;Notes\r\nA;01.01.2025;09.01.2025;ok\r\n\r\n ;bad;;"Üks; kaks\r\nkolm";extra');
+  equal(data.skipped.headers, ['Nimi', 'Start', 'End', 'Notes']);
+  equal(data.skipped.rows, [{
+    number: 5, values: [' ', 'bad', '', 'Üks; kaks\r\nkolm', 'extra'],
+    issues: [
+      { column: 0, reason: 'Missing ticket name' },
+      { column: 1, reason: 'Invalid start date' },
+      { column: 2, reason: 'Missing end date' }
+    ]
+  }]);
+});
+
+test('CSV delimiter detection ignores gaps without losing the skipped row number', async () => {
+  const data = await csv('Name;Start;End\n\n\n\nA;01.01.2025;09.01.2025\nB;;09.01.2025\n');
+  equal(data.tickets, [ticket(2, 10)]);
+  equal(data.skipped.rows[0].number, 6);
+});
+
+test('Excel diagnostics preserve worksheet row numbers and raw values across gaps', async () => {
+  const book = XLSX.utils.book_new();
+  const sheet = XLSX.utils.aoa_to_sheet([[], [], ['Name', 'Start', 'End', 'Notes'],
+    ['A', 45658, 45666, 'ok'], [], ['B', 45658.5, undefined, '  original  ']]);
+  XLSX.utils.book_append_sheet(book, sheet, 'Tickets');
+  const buffer = XLSX.write(book, { type: 'array', bookType: 'xlsx' });
+  const data = await TicketImport.read(new File([buffer], 'test.xlsx'));
+  equal(data.tickets, [ticket(2, 10)]);
+  equal(data.skipped.rows, [{
+    number: 6, values: ['B', 45658.5, null, '  original  '],
+    issues: [{ column: 2, reason: 'Missing end date' }]
+  }]);
+});
+
+test('Diagnostics are available even when all ticket rows are skipped', async () => {
+  let report;
+  try { await csv('Name,Start,End\nA,not-a-date,01.01.2025'); } catch (error) { report = error.skipped; }
+  equal(report.rows[0].number, 2);
+  equal(report.rows[0].values, ['A', 'not-a-date', '01.01.2025']);
 });
 
 test('Reject empty files, broken quotes and files with no usable dates', async () => {

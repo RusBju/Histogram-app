@@ -56,6 +56,36 @@ h2 { margin-top: 0; }
 #drop-area:hover, #drop-area.dragging { background: #eef6fb; }
 #status { margin: 10px 0 24px; font-size: 14px; color: #485968; }
 #status.error { color: #a32020; }
+#status button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #075d99;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#skippedDialog {
+  width: min(1120px, 90vw);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid #aeb9c4;
+  border-radius: 8px;
+  color: inherit;
+}
+#skippedDialog::backdrop { background: rgb(20 35 50 / 40%); }
+#skippedDialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#skippedDialog h2 { margin: 0; }
+#skippedDialog button { padding: 6px 12px; }
+#skippedFile { margin: 6px 0 16px; font-size: 14px; color: #485968; overflow-wrap: anywhere; }
+.raw-rows { max-height: 65vh; overflow: auto; }
+.raw-rows table { border-collapse: separate; border-spacing: 0; }
+.raw-rows th { position: sticky; top: 0; white-space: pre; }
+.raw-rows td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; min-width: 8em; max-width: 26em; }
+.raw-rows td:first-child { min-width: 3em; font-weight: bold; }
+.raw-rows td:nth-child(2) { min-width: 10em; color: #873e04; }
+.raw-rows .invalid-cell { background: #ffebcf; }
 
 main {
   display: grid;
@@ -107,16 +137,17 @@ input:invalid { outline: 1px solid #a32020; }
   border-color: #a9530e;
 }
 .ticket-list { overflow-x: auto; }
-table { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 33em; font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.ticket-list table { table-layout: fixed; min-width: 33em; }
 th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
 th { background: #f3f6f8; }
-th:not(:first-child) { width: 5.5em; }
+.ticket-list th:not(:first-child) { width: 5.5em; }
 .ticket-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ticket-name a { color: #075d99; text-underline-offset: 2px; }
 .ticket-name a:hover { color: #003857; }
 .ticket-name span { display: inline-block; }
 .ticket-name a span { text-decoration: underline; }
-th:last-child, td:last-child { width: 5em; text-align: center; }
+.ticket-list th:last-child, .ticket-list td:last-child { width: 5em; text-align: center; }
 td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
 
 @media (max-width: 900px) {
@@ -134,6 +165,15 @@ td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
   <button type="button" id="drop-area">Drop a .xlsx or .csv file here, or click to choose a file</button>
   <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
   <p id="status" role="status">Use a header row followed by ticket name, start date and end date.</p>
+
+  <dialog id="skippedDialog" aria-labelledby="skippedTitle" aria-describedby="skippedFile">
+    <header>
+      <h2 id="skippedTitle">Skipped rows</h2>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </header>
+    <p id="skippedFile"></p>
+    <div class="raw-rows" tabindex="0" role="region" aria-label="Original import values"></div>
+  </dialog>
 
   <main>
     <section id="histogram">
@@ -226,30 +266,35 @@ License: MIT
   function readCsv(text) {
     // Excel sometimes writes a delimiter directive before the header.
     const directive = text.match(/^sep=([,;\t])\r?\n/i);
-    const options = {
-      delimiter: directive?.[1] || '',
-      delimitersToGuess: [',', ';', '\t'],
-      skipEmptyLines: 'greedy'
-    };
+    function parseRecords(content) {
+      // Ignore blanks when guessing the delimiter, but retain them for row numbering.
+      const delimiter = directive?.[1] || Papa.parse(content, {
+        preview: 10, skipEmptyLines: 'greedy', delimitersToGuess: [',', ';', '\t']
+      }).meta.delimiter;
+      return Papa.parse(content, { delimiter });
+    }
     const csv = text.slice(directive?.[0].length || 0);
-    let result = Papa.parse(csv, options);
+    let result = parseRecords(csv);
 
     // Some exports put each entire CSV record inside one quoted cell.
     // Unwrap one level only, keeping normal quoted fields and newlines intact.
     if (result.data.length && result.data.every(row => row.length === 1)) {
-      result = Papa.parse(result.data.map(row => row[0]).join('\n'), options);
+      result = parseRecords(result.data.map(row => row[0]).join('\n'));
     }
     if (result.errors.some(error => error.type === 'Quotes')) {
       throw new Error('CSV contains mismatched quotes. Check the export and try again.');
     }
-    return result.data;
+    return { rows: result.data, firstRow: directive ? 2 : 1 };
   }
 
   function readWorkbook(buffer) {
     const workbook = XLSX.read(buffer, { type: 'array', sheets: 0 });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    if (!sheet?.['!ref']) return [];
-    return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: false });
+    if (!sheet?.['!ref']) throw new Error('The first worksheet is empty.');
+    const range = XLSX.utils.decode_range(sheet['!ref']);
+    // Keep gaps until validation so the reported row numbers match the sheet.
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: true });
+    return { rows, firstRow: range.s.r + 1 };
   }
 
   function normalizeHeader(value) {
@@ -316,25 +361,37 @@ License: MIT
     return spreadsheetDate(year, month, day);
   }
 
-  function parseRows(rows, parseDate) {
-    if (rows.length < 2) throw new Error('Expected a header followed by ticket rows.');
-    const { name, start, end, id } = columns(rows[0]);
+  function hasValue(value) {
+    return String(value ?? '').trim() !== '';
+  }
+
+  function parseRows({ rows, firstRow }, parseDate) {
+    const headerIndex = rows.findIndex(row => row.some(hasValue));
+    if (headerIndex < 0) throw new Error('Expected a header followed by ticket rows.');
+    const headers = rows[headerIndex];
+    const { name, start, end, id } = columns(headers);
     const tickets = [];
-    let skipped = 0;
+    const skipped = { headers, rows: [] };
     let reversed = 0;
-    for (let i = 1; i < rows.length; i++) {
+    for (let i = headerIndex + 1; i < rows.length; i++) {
       const row = rows[i];
+      if (!row.some(hasValue)) continue;
       const key = String(row[name] ?? '').trim();
-      const from = row[start];
-      const to = row[end];
-      if (!key || !String(from ?? '').trim() || !String(to ?? '').trim()) {
-        skipped++;
-        continue;
+      const issues = [];
+      if (!key) issues.push({ column: name, reason: 'Missing ticket name' });
+      function readDate(column, label) {
+        if (!hasValue(row[column])) {
+          issues.push({ column, reason: 'Missing ' + label });
+          return null;
+        }
+        const date = parseDate(row[column]);
+        if (!Number.isFinite(date?.getTime())) issues.push({ column, reason: 'Invalid ' + label });
+        return date;
       }
-      const first = parseDate(from);
-      const last = parseDate(to);
-      if (!Number.isFinite(first?.getTime()) || !Number.isFinite(last?.getTime())) {
-        skipped++;
+      const first = readDate(start, 'start date');
+      const last = readDate(end, 'end date');
+      if (issues.length) {
+        skipped.rows.push({ number: firstRow + i, values: row, issues });
         continue;
       }
       if (last < first) reversed++;
@@ -344,9 +401,12 @@ License: MIT
       tickets.push(ticket);
     }
     if (!tickets.length) {
-      throw new Error('No valid tickets. Check column order and dates such as 31.12.2025 or 2025-12-31.');
+      if (!skipped.rows.length) throw new Error('Expected a header followed by ticket rows.');
+      const error = new Error('No valid tickets. Check column order and dates such as 31.12.2025 or 2025-12-31.');
+      error.skipped = skipped;
+      throw error;
     }
-    return { tickets, skipped, reversed };
+    return { tickets, skipped: skipped.rows.length ? skipped : null, reversed };
   }
 
   async function read(file) {
@@ -632,6 +692,64 @@ const Metrics = (() => {
 })();
 
 </script>
+  <script>const SkippedRows = (() => {
+  const dialog = document.getElementById('skippedDialog');
+  const fileLabel = document.getElementById('skippedFile');
+  const container = dialog.querySelector('.raw-rows');
+
+  function show(fileName, { headers, rows }) {
+    fileLabel.textContent = `${fileName} · ${rows.length} skipped`;
+    const table = document.createElement('table');
+    const heading = table.createTHead().insertRow();
+    const width = rows.reduce((max, row) => Math.max(max, row.values.length), headers.length);
+    const columns = Array.from({ length: width }, (_, index) => headers[index] || `Column ${index + 1}`);
+    for (const label of ['Row', 'Reason', ...columns]) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      heading.append(th);
+    }
+
+    const body = table.createTBody();
+    for (const { number, values, issues } of rows) {
+      const row = body.insertRow();
+      row.insertCell().textContent = number;
+      row.insertCell().textContent = issues.map(issue => issue.reason).join('\n');
+      for (let i = 0; i < width; i++) {
+        const cell = row.insertCell();
+        cell.textContent = values[i] ?? '';
+        const issue = issues.find(item => item.column === i);
+        if (issue) {
+          cell.className = 'invalid-cell';
+          cell.title = issue.reason;
+        }
+      }
+    }
+    container.replaceChildren(table);
+    dialog.showModal();
+    container.scrollTo(0, 0);
+  }
+
+  // Build the potentially wide table only when requested.
+  function appendButton(status, fileName, skipped) {
+    if (!skipped) return;
+    const count = skipped.rows.length;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', dialog.id);
+    button.textContent = `Skipped ${count} incomplete or invalid ${count === 1 ? 'row' : 'rows'}.`;
+    button.addEventListener('click', () => show(fileName, skipped));
+    status.append(' ', button);
+  }
+
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) container.replaceChildren();
+  });
+  return { appendButton };
+})();
+
+</script>
   <script>(() => {
   const dropArea = document.getElementById('drop-area');
   const picker = document.getElementById('fileInput');
@@ -696,20 +814,18 @@ const Metrics = (() => {
       document.getElementById('file-summary').hidden = false;
       const noun = tickets.length === 1 ? 'ticket' : 'tickets';
       const messages = [`${tickets.length} ${noun} imported.`];
-      if (result.skipped) {
-        const rows = result.skipped === 1 ? 'row' : 'rows';
-        messages.push(`Skipped ${result.skipped} incomplete or invalid ${rows}.`);
-      }
       if (result.reversed) {
         const subject = result.reversed === 1 ? '1 ticket ends' : `${result.reversed} tickets end`;
         messages.push(`${subject} before the start date. Original dates kept.`);
       }
       status.textContent = messages.join(' ');
+      SkippedRows.appendButton(status, file.name, result.skipped);
     } catch (error) {
       if (id !== importId) return;
       status.classList.add('error');
       const previous = tickets.length ? ' Previous charts remain visible.' : '';
       status.textContent = `Could not load ${file.name}. ${error.message}${previous}`;
+      SkippedRows.appendButton(status, file.name, error.skipped);
     }
   }
 

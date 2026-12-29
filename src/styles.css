@@ -23,6 +23,36 @@ h2 { margin-top: 0; }
 #drop-area:hover, #drop-area.dragging { background: #eef6fb; }
 #status { margin: 10px 0 24px; font-size: 14px; color: #485968; }
 #status.error { color: #a32020; }
+#status button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #075d99;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#skippedDialog {
+  width: min(1120px, 90vw);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid #aeb9c4;
+  border-radius: 8px;
+  color: inherit;
+}
+#skippedDialog::backdrop { background: rgb(20 35 50 / 40%); }
+#skippedDialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#skippedDialog h2 { margin: 0; }
+#skippedDialog button { padding: 6px 12px; }
+#skippedFile { margin: 6px 0 16px; font-size: 14px; color: #485968; overflow-wrap: anywhere; }
+.raw-rows { max-height: 65vh; overflow: auto; }
+.raw-rows table { border-collapse: separate; border-spacing: 0; }
+.raw-rows th { position: sticky; top: 0; white-space: pre; }
+.raw-rows td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; min-width: 8em; max-width: 26em; }
+.raw-rows td:first-child { min-width: 3em; font-weight: bold; }
+.raw-rows td:nth-child(2) { min-width: 10em; color: #873e04; }
+.raw-rows .invalid-cell { background: #ffebcf; }
 
 main {
   display: grid;
@@ -74,16 +104,17 @@ input:invalid { outline: 1px solid #a32020; }
   border-color: #a9530e;
 }
 .ticket-list { overflow-x: auto; }
-table { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 33em; font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.ticket-list table { table-layout: fixed; min-width: 33em; }
 th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
 th { background: #f3f6f8; }
-th:not(:first-child) { width: 5.5em; }
+.ticket-list th:not(:first-child) { width: 5.5em; }
 .ticket-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ticket-name a { color: #075d99; text-underline-offset: 2px; }
 .ticket-name a:hover { color: #003857; }
 .ticket-name span { display: inline-block; }
 .ticket-name a span { text-decoration: underline; }
-th:last-child, td:last-child { width: 5em; text-align: center; }
+.ticket-list th:last-child, .ticket-list td:last-child { width: 5em; text-align: center; }
 td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
 
 @media (max-width: 900px) {

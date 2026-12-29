@@ -2,30 +2,35 @@ const TicketImport = (() => {
   function readCsv(text) {
     // Excel sometimes writes a delimiter directive before the header.
     const directive = text.match(/^sep=([,;\t])\r?\n/i);
-    const options = {
-      delimiter: directive?.[1] || '',
-      delimitersToGuess: [',', ';', '\t'],
-      skipEmptyLines: 'greedy'
-    };
+    function parseRecords(content) {
+      // Ignore blanks when guessing the delimiter, but retain them for row numbering.
+      const delimiter = directive?.[1] || Papa.parse(content, {
+        preview: 10, skipEmptyLines: 'greedy', delimitersToGuess: [',', ';', '\t']
+      }).meta.delimiter;
+      return Papa.parse(content, { delimiter });
+    }
     const csv = text.slice(directive?.[0].length || 0);
-    let result = Papa.parse(csv, options);
+    let result = parseRecords(csv);
 
     // Some exports put each entire CSV record inside one quoted cell.
     // Unwrap one level only, keeping normal quoted fields and newlines intact.
     if (result.data.length && result.data.every(row => row.length === 1)) {
-      result = Papa.parse(result.data.map(row => row[0]).join('\n'), options);
+      result = parseRecords(result.data.map(row => row[0]).join('\n'));
     }
     if (result.errors.some(error => error.type === 'Quotes')) {
       throw new Error('CSV contains mismatched quotes. Check the export and try again.');
     }
-    return result.data;
+    return { rows: result.data, firstRow: directive ? 2 : 1 };
   }
 
   function readWorkbook(buffer) {
     const workbook = XLSX.read(buffer, { type: 'array', sheets: 0 });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    if (!sheet?.['!ref']) return [];
-    return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: false });
+    if (!sheet?.['!ref']) throw new Error('The first worksheet is empty.');
+    const range = XLSX.utils.decode_range(sheet['!ref']);
+    // Keep gaps until validation so the reported row numbers match the sheet.
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: true });
+    return { rows, firstRow: range.s.r + 1 };
   }
 
   function normalizeHeader(value) {
@@ -92,25 +97,37 @@ const TicketImport = (() => {
     return spreadsheetDate(year, month, day);
   }
 
-  function parseRows(rows, parseDate) {
-    if (rows.length < 2) throw new Error('Expected a header followed by ticket rows.');
-    const { name, start, end, id } = columns(rows[0]);
+  function hasValue(value) {
+    return String(value ?? '').trim() !== '';
+  }
+
+  function parseRows({ rows, firstRow }, parseDate) {
+    const headerIndex = rows.findIndex(row => row.some(hasValue));
+    if (headerIndex < 0) throw new Error('Expected a header followed by ticket rows.');
+    const headers = rows[headerIndex];
+    const { name, start, end, id } = columns(headers);
     const tickets = [];
-    let skipped = 0;
+    const skipped = { headers, rows: [] };
     let reversed = 0;
-    for (let i = 1; i < rows.length; i++) {
+    for (let i = headerIndex + 1; i < rows.length; i++) {
       const row = rows[i];
+      if (!row.some(hasValue)) continue;
       const key = String(row[name] ?? '').trim();
-      const from = row[start];
-      const to = row[end];
-      if (!key || !String(from ?? '').trim() || !String(to ?? '').trim()) {
-        skipped++;
-        continue;
+      const issues = [];
+      if (!key) issues.push({ column: name, reason: 'Missing ticket name' });
+      function readDate(column, label) {
+        if (!hasValue(row[column])) {
+          issues.push({ column, reason: 'Missing ' + label });
+          return null;
+        }
+        const date = parseDate(row[column]);
+        if (!Number.isFinite(date?.getTime())) issues.push({ column, reason: 'Invalid ' + label });
+        return date;
       }
-      const first = parseDate(from);
-      const last = parseDate(to);
-      if (!Number.isFinite(first?.getTime()) || !Number.isFinite(last?.getTime())) {
-        skipped++;
+      const first = readDate(start, 'start date');
+      const last = readDate(end, 'end date');
+      if (issues.length) {
+        skipped.rows.push({ number: firstRow + i, values: row, issues });
         continue;
       }
       if (last < first) reversed++;
@@ -120,9 +137,12 @@ const TicketImport = (() => {
       tickets.push(ticket);
     }
     if (!tickets.length) {
-      throw new Error('No valid tickets. Check column order and dates such as 31.12.2025 or 2025-12-31.');
+      if (!skipped.rows.length) throw new Error('Expected a header followed by ticket rows.');
+      const error = new Error('No valid tickets. Check column order and dates such as 31.12.2025 or 2025-12-31.');
+      error.skipped = skipped;
+      throw error;
     }
-    return { tickets, skipped, reversed };
+    return { tickets, skipped: skipped.rows.length ? skipped : null, reversed };
   }
 
   async function read(file) {

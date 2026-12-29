@@ -62,20 +62,18 @@
       document.getElementById('file-summary').hidden = false;
       const noun = tickets.length === 1 ? 'ticket' : 'tickets';
       const messages = [`${tickets.length} ${noun} imported.`];
-      if (result.skipped) {
-        const rows = result.skipped === 1 ? 'row' : 'rows';
-        messages.push(`Skipped ${result.skipped} incomplete or invalid ${rows}.`);
-      }
       if (result.reversed) {
         const subject = result.reversed === 1 ? '1 ticket ends' : `${result.reversed} tickets end`;
         messages.push(`${subject} before the start date. Original dates kept.`);
       }
       status.textContent = messages.join(' ');
+      SkippedRows.appendButton(status, file.name, result.skipped);
     } catch (error) {
       if (id !== importId) return;
       status.classList.add('error');
       const previous = tickets.length ? ' Previous charts remain visible.' : '';
       status.textContent = `Could not load ${file.name}. ${error.message}${previous}`;
+      SkippedRows.appendButton(status, file.name, error.skipped);
     }
   }
 

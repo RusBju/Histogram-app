@@ -14,6 +14,15 @@
   <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
   <p id="status" role="status">Use a header row followed by ticket name, start date and end date.</p>
 
+  <dialog id="skippedDialog" aria-labelledby="skippedTitle" aria-describedby="skippedFile">
+    <header>
+      <h2 id="skippedTitle">Skipped rows</h2>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </header>
+    <p id="skippedFile"></p>
+    <div class="raw-rows" tabindex="0" role="region" aria-label="Original import values"></div>
+  </dialog>
+
   <main>
     <section id="histogram">
       <h2>Cycle Time Histogram</h2>
@@ -51,6 +60,7 @@
   <script src="src/import.js"></script>
   <script src="src/metrics.js"></script>
   <script src="src/charts.js"></script>
+  <script src="src/skipped.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

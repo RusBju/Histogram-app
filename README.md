@@ -18,7 +18,9 @@ The importer also recognizes **Name, Start, End** and Jira's **Issue key**, **Cu
 
 CSV supports commas, semicolons and tabs, including quoted fields and whole records exported as single quoted cells. Use UTF-8 or UTF-16LE with a BOM. Dates can be day-first (`02.07.2025`, `02/07/2025`, `02/Jul/25`) or year-first (`2025-07-02`). Numeric day-first dates always put the day before the month. Time information is ignored, as with numeric Excel dates.
 
-Incomplete rows and unrecognized dates are skipped and counted. Reversed dates are reported and retained. An unsuccessful import leaves the last successful charts on screen.
+Click **Skipped … incomplete or invalid rows** to inspect the source row numbers, reasons and original cell values for every skipped ticket. Highlighted cells show which fields need attention. CSV row numbers count each quoted multiline record once. Excel row numbers match the worksheet and numeric dates appear as the original Excel serial values. Close the list with **Close** or **Esc**.
+
+Reversed dates are reported and retained. An unsuccessful import leaves the last successful charts on screen. If a file has no valid tickets, you can still review its skipped rows.
 
 ## Throughput
 
@@ -44,6 +46,7 @@ Open **index.html** to run the editable version directly. No server or package i
 
 - `config.js` defines column priorities and ticket links.
 - `src/import.js` reads exports and validates ticket rows.
+- `src/skipped.js` displays the skipped rows from the latest import attempt.
 - `src/metrics.js` calculates durations, histogram groups, percentiles and throughput.
 - `src/charts.js` draws the charts and ticket tables.
 - `src/app.js` handles file selection, status and controls.
