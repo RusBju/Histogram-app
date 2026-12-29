@@ -1,6 +1,6 @@
 # Release notes
 
-## 2026-12-29 13:35 - Review skipped import rows
+## 2026-12-29 13:35 - 6dba612 - Review skipped import rows
 
 - Click the skipped-row count after a CSV or Excel import to see the original values and row numbers.
 - Find missing or invalid fields by their highlights and read why each ticket was skipped.
