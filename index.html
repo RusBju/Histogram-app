@@ -3,16 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cycle Time Histogram &amp; Throughput</title>
+  <title>Cycle Time &amp; Throughput · Atemix</title>
   <script src="config.js"></script>
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
-  <h1>Cycle Time Histogram &amp; Throughput Dashboard</h1>
-  <p id="file-summary" hidden>Showing <strong id="fileName"></strong></p>
-  <button type="button" id="drop-area">Drop a .xlsx or .csv file here, or click to choose a file</button>
-  <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
-  <p id="status" role="status">Use a header row followed by ticket name, start date and end date.</p>
+  <header class="masthead">
+    <div class="wrap">
+      <span class="brand">Atemix</span>
+      <h1>Cycle Time &amp; Throughput</h1>
+      <span class="privacy">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M12 3 4 6v5c0 5 4 8.5 8 10 4-1.5 8-5 8-10V6zM8.5 12l2.5 2.5 4.5-5"/>
+        </svg>
+        Files stay on this device
+      </span>
+    </div>
+  </header>
 
   <dialog id="skippedDialog" aria-labelledby="skippedTitle" aria-describedby="skippedFile">
     <header>
@@ -23,13 +30,49 @@
     <div class="raw-rows" tabindex="0" role="region" aria-label="Original import values"></div>
   </dialog>
 
-  <main>
-    <section id="histogram">
-      <h2>Cycle Time Histogram</h2>
+  <main class="wrap">
+    <div id="drop-area" class="panel">
+      <svg class="icon file-icon" aria-hidden="true" viewBox="0 0 48 48">
+        <path d="M11 4h16l10 10v26a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="#ecf6ef"/>
+        <path d="M27 4v10h10M14 21h15M14 27h10M14 33h6"/>
+        <circle cx="36" cy="35" r="11" fill="currentColor"/>
+        <path stroke="white" d="M36 40V30m-4 4 4-4 4 4"/>
+      </svg>
+      <div class="file-info">
+        <h2 class="drop-title">Drop your ticket export here</h2>
+        <h2 id="file-summary" hidden><span id="fileName"></span></h2>
+        <p id="status" role="status">Use a CSV or Excel (.xlsx) file with ticket names, start dates and end dates.</p>
+      </div>
+      <button type="button" id="chooseFile" class="primary">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 9H4a1 1 0 0 1-1-1Z"/>
+        </svg>
+        <span>Choose file</span>
+      </button>
+      <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
+    </div>
+
+    <section id="histogram" class="panel">
+      <h2>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M2 20h20M4 20v-8h4V5h4v4h4v6h4v5M8 12v8m4-11v11m4-5v5"/>
+        </svg>
+        Cycle Time Histogram
+        <small></small>
+      </h2>
       <div id="controls" class="controls">
         <label>Percentile <input type="number" id="percentileInput" value="80" min="1" max="100" required></label>
         <label>Buckets <input type="number" id="bucketCountInput" value="5" min="1" max="20" required></label>
-        <label><input type="checkbox" id="includeWeekendsCheckbox"> Include Weekends</label>
+        <label><input type="checkbox" id="includeWeekendsCheckbox"> Include weekends</label>
+      </div>
+      <div class="preview">
+        <svg viewBox="0 0 300 116" aria-hidden="true">
+          <path class="grid" d="M4 24h292M4 51h292M4 78h292M4 105h292"/>
+          <path class="bars" d="M23 105V78h21v27zm26 0V52h21v53zm26 0V25h21v80zm26 0V12h21v93zm26 0V32h21v73zm26 0V48h21v57zm26 0V67h21v38zm26 0V79h21v26zm26 0V86h21v19zm26 0V94h21v11z"/>
+          <path class="reference" d="M189 7v99"/>
+          <circle cx="189" cy="67" r="4"/>
+        </svg>
+        <p>See how long tickets take from start to finish.</p>
       </div>
       <div class="plot">
         <canvas id="histogramChart" aria-label="Ticket count by cycle time in days"></canvas>
@@ -38,11 +81,26 @@
       <div id="tabs" class="tabs" role="group" aria-label="Cycle time ranges in days"></div>
       <div id="tabContents" class="ticket-list"></div>
     </section>
-    <section id="throughput">
-      <h2>Throughput</h2>
+    <section id="throughput" class="panel">
+      <h2>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 3v17h18M8 16v-6m5 6V5m5 11V8"/>
+        </svg>
+        Throughput
+        <small></small>
+      </h2>
       <div class="controls">
         <label>Weeks per bucket <input type="number" id="weeksPerBucket" value="2" min="1" max="5200" required></label>
         <label>Average over last <input type="number" id="averageBuckets" value="3" min="1" max="6" required> buckets</label>
+      </div>
+      <div class="preview">
+        <svg viewBox="0 0 300 116" aria-hidden="true">
+          <path class="grid" d="M4 24h292M4 51h292M4 78h292M4 105h292"/>
+          <path class="bars" d="M22 105V68h30v37zm45 0V39h30v66zm45 0V57h30v48zm45 0V18h30v87zm45 0V43h30v62zm45 0V28h30v77z"/>
+          <path class="reference" d="M5 46h290"/>
+          <circle cx="172" cy="46" r="4"/>
+        </svg>
+        <p>Compare the number of tickets completed in each period.</p>
       </div>
       <div class="plot">
         <canvas id="throughputChart" aria-label="Completed tickets in the last six periods"></canvas>

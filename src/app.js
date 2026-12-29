@@ -1,6 +1,7 @@
 (() => {
   const dropArea = document.getElementById('drop-area');
   const picker = document.getElementById('fileInput');
+  const chooseFile = document.getElementById('chooseFile');
   const status = document.getElementById('status');
   const percentile = document.getElementById('percentileInput');
   const bucketCount = document.getElementById('bucketCountInput');
@@ -56,6 +57,9 @@
       for (const input of [percentile, bucketCount, weeksPerBucket, averageBuckets]) {
         if (!input.validity.valid) input.value = input.defaultValue;
       }
+      // Reveal both plot containers before Chart.js measures the canvases.
+      document.body.classList.add('has-data');
+      chooseFile.querySelector('span').textContent = 'Change file';
       histogram.reset();
       throughput.reset();
       document.getElementById('fileName').textContent = file.name;
@@ -77,7 +81,7 @@
     }
   }
 
-  dropArea.addEventListener('click', () => picker.click());
+  chooseFile.addEventListener('click', () => picker.click());
   picker.addEventListener('change', () => {
     loadFile(picker.files[0]);
     picker.value = '';
@@ -86,7 +90,9 @@
     event.preventDefault();
     dropArea.classList.add('dragging');
   });
-  dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragging'));
+  dropArea.addEventListener('dragleave', event => {
+    if (!dropArea.contains(event.relatedTarget)) dropArea.classList.remove('dragging');
+  });
   dropArea.addEventListener('drop', event => {
     event.preventDefault();
     dropArea.classList.remove('dragging');

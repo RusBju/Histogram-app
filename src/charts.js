@@ -3,76 +3,108 @@ const Charts = (() => {
   const shortDate = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'short', timeZone: 'UTC'
   });
+  const fullDate = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+  });
+  const ticketCount = count => `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+  const marker = {
+    type: 'line',
+    borderColor: '#b45520',
+    borderWidth: 2,
+    borderDash: [5, 4]
+  };
+  const markerLabel = {
+    display: true,
+    backgroundColor: '#934414',
+    color: '#fff',
+    borderRadius: 5,
+    padding: { x: 8, y: 5 },
+    font: { size: 12, weight: 600 }
+  };
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = '#50665c';
+  Chart.defaults.borderColor = '#e1eae4';
 
-  function draw(canvas, labels, counts, style, scales, annotations, plugins = {}) {
+  function draw(canvas, labels, counts, scales, annotations, plugins = {}) {
+    const color = getComputedStyle(canvas).getPropertyValue('--accent').trim();
     Chart.getChart(canvas)?.destroy();
     new Chart(canvas, {
       type: 'bar',
-      data: { labels, datasets: [{ label: 'Tickets', data: counts, ...style }] },
+      data: {
+        labels,
+        datasets: [{
+          label: 'Tickets', data: counts, backgroundColor: color,
+          borderRadius: 5, maxBarThickness: 82
+        }]
+      },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales,
-        plugins: { ...plugins, annotation: { annotations } }
+        animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280 },
+        scales: { ...scales, x: { grid: { display: false }, ...scales.x } },
+        plugins: {
+          legend: { align: 'start', labels: { usePointStyle: true, pointStyle: 'rectRounded', boxHeight: 10 } },
+          ...plugins,
+          annotation: { annotations }
+        }
       }
     });
   }
 
-  function drawHistogram(canvas, { groups, percentile, value, lineIndex }) {
+  function drawHistogram(canvas, { groups, percentile, value, lineIndex }, summary) {
     const labels = groups.map(group => group.label);
     const counts = groups.map(group => group.tickets.length);
+    summary.textContent = ticketCount(counts.reduce((sum, count) => sum + count, 0));
     const stepSize = Math.ceil(Math.max(...counts) / 5) || 1;
     const line = {
-      type: 'line',
+      ...marker,
       xMin: lineIndex,
       xMax: lineIndex,
-      borderColor: 'red',
-      borderWidth: 2,
-      borderDash: [6, 6],
-      label: { display: true, content: `${percentile}% at ${value}d`, position: 'start' }
+      label: { ...markerLabel, content: `${percentile}% at ${value}d`, position: 'end' }
     };
     draw(canvas, labels, counts,
-      { backgroundColor: 'lightblue' },
-      { y: { beginAtZero: true, ticks: { stepSize } } },
+      {
+        y: { beginAtZero: true, ticks: { stepSize } },
+        x: { title: { display: true, text: 'Cycle time in days' } }
+      },
       { line });
     return groups.map(group => ({ ...group, label: group.label + 'd' }));
   }
 
-  function drawThroughput(canvas, { periods, average, weeksPerBucket, averageBuckets }) {
+  function drawThroughput(canvas, { periods, average, weeksPerBucket, averageBuckets }, summary) {
+    summary.textContent = fullDate.formatRange(periods[0].start, periods[periods.length - 1].end);
     const labels = periods.map(p => `${formatDate(p.start)} to ${formatDate(p.end)}`);
     const counts = periods.map(p => p.tickets.length);
     const avgLine = {
-      type: 'line',
+      ...marker,
       yMin: Number(average),
       yMax: Number(average),
-      borderColor: 'red',
-      borderWidth: 2,
-      borderDash: [6, 4],
       label: {
-        display: true,
-        content: `Avg (last ${averageBuckets}): ${average}`,
-        backgroundColor: 'rgba(255,255,255,0.9)',
-        color: 'red',
-        font: { style: 'italic', weight: 'bold' }
+        ...markerLabel,
+        content: `Avg (last ${averageBuckets}): ${average}`
       }
     };
-    const style = {
-      backgroundColor: 'rgba(75, 192, 75, 0.7)',
-      borderColor: 'rgb(75, 192, 75)',
-      borderWidth: 1
-    };
+    const ranges = periods.map(({ start, end }) => {
+      // The heading carries the years for shorter periods that cross New Year.
+      if (weeksPerBucket < 52 && start.getUTCFullYear() !== end.getUTCFullYear()) {
+        return `${shortDate.format(start)}–${shortDate.format(end)}`;
+      }
+      return shortDate.formatRange(start, end).replace(/\s*–\s*/g, '–');
+    });
     const scales = {
-      y: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: 'Tickets Count' } },
-      x: { title: { display: true, text: `${weeksPerBucket}-week periods` } }
+      y: { beginAtZero: true, ticks: { stepSize: 1 } },
+      x: {
+        title: { display: true, text: `${weeksPerBucket}-week periods` },
+        ticks: { callback: index => ranges[index], maxRotation: 0 }
+      }
     };
     const plugins = {
-      legend: { labels: { boxWidth: 20, color: '#333', font: { size: 14 } } },
       tooltip: { callbacks: { label: context => `Finished: ${context.parsed.y}` } }
     };
-    draw(canvas, labels, counts, style, scales, { avgLine }, plugins);
+    draw(canvas, labels, counts, scales, { avgLine }, plugins);
     return periods.map((period, index) => ({
       tickets: period.tickets,
-      label: shortDate.formatRange(period.start, period.end),
+      label: ranges[index],
       title: labels[index]
     }));
   }
@@ -133,13 +165,13 @@ const Charts = (() => {
     button.textContent = group.label;
     button.setAttribute('aria-controls', content.id);
     if (group.excluded) button.className = 'excluded-tab';
-    if (group.title) {
+    if (!group.excluded) {
       const count = group.tickets.length;
       const summary = document.createElement('span');
-      summary.textContent = `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+      summary.textContent = ticketCount(count);
       button.append(summary);
-      button.title = group.title;
-      button.setAttribute('aria-label', `${group.title}, ${summary.textContent}`);
+      if (group.title) button.title = group.title;
+      button.setAttribute('aria-label', `${group.title || group.label}, ${summary.textContent}`);
     }
     return button;
   }
@@ -147,6 +179,7 @@ const Charts = (() => {
   function createView(chartName, drawChart, defaultIndex) {
     const section = document.getElementById(chartName);
     const canvas = section.querySelector('canvas');
+    const summary = section.querySelector('h2 small');
     const empty = section.querySelector('.plot p');
     const tabs = section.querySelector('.tabs');
     const content = section.querySelector('.ticket-list');
@@ -156,7 +189,8 @@ const Charts = (() => {
       canvas.hidden = !result;
       empty.hidden = Boolean(result);
       if (!result) Chart.getChart(canvas)?.destroy();
-      const groups = result ? drawChart(canvas, result) : [];
+      summary.textContent = '';
+      const groups = result ? drawChart(canvas, result, summary) : [];
       const initial = defaultIndex(groups);
       // Recalculation can move a ticket outside every visible range.
       // Its checkbox must still be reachable, even when every row is excluded.

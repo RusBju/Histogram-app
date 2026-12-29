@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cycle Time Histogram &amp; Throughput</title>
+  <title>Cycle Time &amp; Throughput · Atemix</title>
   <script>// Dashboard settings. The first matching header in each list wins.
 const TicketConfig = {
   columns: {
@@ -31,140 +31,292 @@ function ticketUrl(id) {
 }
 
 </script>
-  <style>body {
+  <style>:root {
+  color-scheme: light;
+  --ink: #172f28;
+  --muted: #50665c;
+  --green: #164737;
+  --action: #11623f;
+  --line: #d3e0d7;
+  --paper: #fffefa;
+  --soft: #eef4f0;
+  --danger: #98343a;
+  --warning: #97501b;
+  --space: clamp(16px, 1.6vw, 26px);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body {
+  min-height: 100vh;
   margin: 0;
-  padding: 20px;
-  font-family: Arial, sans-serif;
-  color: #202b36;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 70% 8%, #207452, transparent 70%),
+    linear-gradient(135deg, #0d4732, #115a3b 60%, #0c472f);
 }
+h1, h2, p { margin: 0; }
+h1, h2 { line-height: 1.2; letter-spacing: -.025em; }
+h2 { font-size: 20px; }
+button, input { color: inherit; font: inherit; }
+button, input[type=checkbox] { cursor: pointer; }
+button { border: 1px solid var(--line); background: white; border-radius: 8px; }
+button:hover { border-color: #8cae9c; background: var(--soft); }
+:focus-visible { outline: 3px solid #14875f; outline-offset: 3px; }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.wrap { width: min(1540px, 100% - 2 * var(--space)); margin-inline: auto; }
 
-button { cursor: pointer; }
-h2 { margin-top: 0; }
-#file-summary { margin: -6px 0 18px; color: #485968; overflow-wrap: anywhere; }
-#fileName { color: #202b36; }
-
-#drop-area {
-  display: block;
-  width: 100%;
-  border: 2px dashed #aeb9c4;
-  padding: 20px;
-  font: inherit;
-  color: inherit;
-  background: white;
-}
-
-#drop-area:hover, #drop-area.dragging { background: #eef6fb; }
-#status { margin: 10px 0 24px; font-size: 14px; color: #485968; }
-#status.error { color: #a32020; }
-#status button {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: #075d99;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-#skippedDialog {
-  width: min(1120px, 90vw);
-  box-sizing: border-box;
-  padding: 20px;
-  border: 1px solid #aeb9c4;
-  border-radius: 8px;
-  color: inherit;
-}
-#skippedDialog::backdrop { background: rgb(20 35 50 / 40%); }
-#skippedDialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#skippedDialog h2 { margin: 0; }
-#skippedDialog button { padding: 6px 12px; }
-#skippedFile { margin: 6px 0 16px; font-size: 14px; color: #485968; overflow-wrap: anywhere; }
-.raw-rows { max-height: 65vh; overflow: auto; }
-.raw-rows table { border-collapse: separate; border-spacing: 0; }
-.raw-rows th { position: sticky; top: 0; white-space: pre; }
-.raw-rows td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; min-width: 8em; max-width: 26em; }
-.raw-rows td:first-child { min-width: 3em; font-weight: bold; }
-.raw-rows td:nth-child(2) { min-width: 10em; color: #873e04; }
-.raw-rows .invalid-cell { background: #ffebcf; }
-
+/* Shared Atemix heading and workspace */
+.masthead { color: #fff; background: var(--green); border-bottom: 1px solid #ffffff25; }
+.masthead .wrap { display: flex; align-items: center; gap: 20px; min-height: 70px; padding-block: 14px; }
+.brand { font-size: 18px; font-weight: 750; letter-spacing: -.035em; }
+h1 { font-size: clamp(20px, 2vw, 27px); padding-left: 20px; border-left: 1px solid #ffffff59; }
+.privacy { margin-left: auto; display: flex; align-items: center; gap: 7px; color: #daeee3; font-size: 13px; }
+.privacy .icon { width: 17px; }
 main {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  align-items: start;
+  gap: var(--space);
+  padding-block: var(--space) 36px;
+}
+.panel {
+  background: var(--paper);
+  border: 1px solid #ffffff91;
+  border-radius: 15px;
+  box-shadow: 0 7px 22px #052d1c30, 0 1px 3px #052d1c1c;
 }
 
-.controls, .tabs {
+/* The file picker covers the whole drop area except the skipped-row action. */
+#drop-area {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: clamp(28px, 4vh, 46px) var(--space);
+  text-align: center;
+}
+#drop-area::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1.5px dashed #9ab7a7;
+  border-radius: 10px;
+  pointer-events: none;
+}
+#drop-area:hover::before { border-color: var(--action); }
+#drop-area.dragging { background: #e0f5e7; outline: 3px solid #85d9b2; }
+.file-icon { width: 50px; height: 50px; color: var(--action); stroke-width: 2; }
+.file-info { min-width: 0; overflow-wrap: anywhere; }
+.drop-title { font-size: 23px; }
+#status, #skippedFile { margin-top: 5px; font-size: 14px; color: var(--muted); }
+#status.error { color: var(--danger); }
+#status button {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--warning);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 9px 18px;
+  border: 1px solid #10573a;
+  font-weight: 650;
+  background: var(--action);
+  color: #fff;
+  box-shadow: 0 2px 4px #0e4b3026;
+}
+.primary:hover { color: #fff; background: #0b5135; }
+#chooseFile::after { content: ""; position: absolute; inset: 0; border-radius: 15px; }
+.has-data #drop-area { flex-direction: row; gap: 16px; padding: 15px var(--space); text-align: left; }
+.has-data #drop-area:not(.dragging)::before, .has-data .drop-title { display: none; }
+.has-data .file-icon { width: 36px; height: 36px; }
+.has-data .file-info { flex: 1; }
+.has-data #status { font-size: 13px; margin-top: 3px; }
+.has-data #file-summary { font-size: 17px; letter-spacing: 0; }
+
+/* Chart panels */
+section.panel { padding: var(--space); min-width: 0; --accent: #136c50; --tint: #e1f1e7; }
+#histogram { --accent: #136a74; --tint: #dff0f0; }
+section h2 { display: flex; align-items: center; gap: 10px; color: var(--green); }
+section h2 small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+section h2 .icon { width: 25px; height: 25px; color: var(--accent); }
+.controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 12px;
+  gap: 10px clamp(12px, 1.4vw, 24px);
+  margin: 18px 0;
+  padding: 12px 14px;
+  background: var(--soft);
+  border: 1px solid #dfe9e2;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
 }
+.controls label { display: inline-flex; gap: 8px; align-items: center; }
+input[type=number] {
+  width: 60px;
+  min-height: 34px;
+  padding: 4px 5px 4px 9px;
+  font-size: 14px;
+  font-weight: 650;
+  border: 1px solid #afc4b8;
+  border-radius: 6px;
+  background: #fff;
+}
+input:invalid { border-color: var(--danger); }
+input[type=checkbox] { margin: 0; width: 16px; height: 16px; accent-color: var(--action); vertical-align: middle; }
+.preview, .plot p { display: grid; justify-items: center; align-content: center; text-align: center; color: var(--muted); }
+.preview { min-height: clamp(202px, 29vh, 310px); gap: 20px; padding: 14px; }
+.preview svg { width: min(76%, 310px); color: var(--accent); }
+.preview .grid { stroke: #dce7df; }
+.preview .bars { fill: currentColor; opacity: .25; }
+.preview .reference { stroke: #af6a32; stroke-width: 1.6; stroke-dasharray: 4 4; }
+.preview circle { fill: #fffefa; stroke: #af6a32; stroke-width: 2; }
+body:not(.has-data) .plot, .has-data .preview, .plot canvas[hidden], .plot p[hidden] { display: none !important; }
+.plot { position: relative; height: clamp(246px, 32vh, 340px); }
+.plot p { height: 100%; padding: 20px; }
 
-input[type=number] { width: 4em; padding: 4px; }
-input:invalid { outline: 1px solid #a32020; }
-.plot { position: relative; height: 300px; }
-.plot canvas[hidden] { display: none !important; }
-.plot p { margin: 0; padding: 120px 12px 0; text-align: center; color: #485968; }
-.tabs { gap: 5px; margin-top: 10px; }
+/* Range selection and ticket lists */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 14px; }
+.tabs:empty { display: none; }
 .tabs button {
-  padding: 6px 10px;
-  border: 1px solid #aeb9c4;
-  border-radius: 4px;
-  background: #f7f9fb;
-  color: inherit;
+  padding: 7px 5px;
+  flex: 1 0 76px;
+  min-height: 46px;
+  background: #f3f7f4;
+  font-size: 12px;
+  font-weight: 650;
+  color: #274c3c;
 }
-.tabs button:hover { border-color: #48738e; }
-.tabs button[aria-pressed=true] { background: #d7effc; border-color: #48738e; }
-#throughputTabs {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  align-items: stretch;
-}
-#throughputTabs button { padding: 6px 2px; font-size: 12px; }
-#throughputTabs button[aria-pressed=true] { background: #e0f5e0; border-color: #38833c; }
-#throughputTabs span { display: block; margin-top: 4px; font-weight: bold; }
-.tabs .excluded-tab, #throughputTabs .excluded-tab {
+.tabs button:hover { border-color: var(--accent); background: var(--tint); }
+.tabs button[aria-pressed=true] { border-color: var(--accent); color: #fff; background: var(--accent); }
+.tabs span { display: block; font-size: 11px; font-weight: 500; margin-top: 2px; }
+#throughputTabs:not(:empty) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#throughputTabs button { padding-inline: 3px; font-size: clamp(11px, .87vw, 12px); }
+.tabs .excluded-tab {
   grid-column: 1 / -1;
   justify-self: start;
-  padding: 6px 10px;
-  color: #814008;
-  border-color: #cb955d;
-  background: #fff9f0;
+  flex: 0 0 auto;
+  padding-inline: 12px;
+  min-height: 32px;
+  color: var(--warning);
+  background: #fff6ea;
+  border-color: #e5c4a0;
 }
-.tabs .excluded-tab[aria-pressed=true], #throughputTabs .excluded-tab[aria-pressed=true] {
-  background: #ffe4bf;
-  border-color: #a9530e;
-}
-.ticket-list { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.ticket-list table { table-layout: fixed; min-width: 33em; }
-th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
-th { background: #f3f6f8; }
-.ticket-list th:not(:first-child) { width: 5.5em; }
+.tabs .excluded-tab[aria-pressed=true] { background: var(--warning); border-color: var(--warning); }
+.ticket-list, .raw-rows { overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
+.ticket-list { max-height: 48vh; color: var(--muted); }
+.ticket-list:empty { display: none; }
+.ticket-list:not(:has(table)) { padding: 14px; text-align: center; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 10px; text-align: left; }
+th { position: sticky; top: 0; background: #eaf1ec; color: #385346; font-size: 12px; font-weight: 650; white-space: nowrap; }
+td { background: #fff; border-top: 1px solid #e3ebe5; }
+tbody tr:hover td { background: #f4f9f5; }
+.ticket-list table { table-layout: fixed; }
+.ticket-list td { padding-block: 6px; }
+.ticket-list :is(th,td):nth-child(n+4) { text-align: center; }
 .ticket-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ticket-name a { color: #075d99; text-underline-offset: 2px; }
-.ticket-name a:hover { color: #003857; }
+.ticket-name a { color: var(--accent); text-underline-offset: 2px; }
+.ticket-name a:hover { color: var(--green); }
 .ticket-name span { display: inline-block; }
 .ticket-name a span { text-decoration: underline; }
-.ticket-list th:last-child, .ticket-list td:last-child { width: 5em; text-align: center; }
-td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
 
-@media (max-width: 900px) {
+/* Import diagnostics */
+#skippedDialog {
+  width: min(1120px, 94vw);
+  padding: var(--space);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: inherit;
+  box-shadow: 0 18px 60px #082a1d40;
+}
+#skippedDialog::backdrop { background: #112e24a6; }
+#skippedDialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#skippedDialog button { padding: 7px 14px; font-weight: 600; }
+#skippedFile { margin: 5px 0 16px; overflow-wrap: anywhere; }
+.raw-rows { max-height: 65vh; }
+.raw-rows td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; min-width: 8em; max-width: 26em; }
+.raw-rows td:first-child { min-width: 3em; font-weight: bold; }
+.raw-rows td:nth-child(2) { min-width: 11em; color: var(--warning); }
+.raw-rows tr .invalid-cell { background: #ffebcf; }
+
+@media (max-width: 1190px) and (min-width: 1001px), (max-width: 620px) {
+  #throughputTabs:not(:empty) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1001px) {
+  body:not(.has-data) section.panel { align-self: stretch; }
+}
+@media (max-width: 1000px) {
   main { grid-template-columns: minmax(0, 1fr); }
+  .preview { min-height: 160px; }
+  .preview svg { max-width: 240px; }
+}
+@media (max-width: 680px) {
+  .masthead .wrap { gap: 12px; }
+  h1 { padding-left: 12px; }
+  .privacy { display: none; }
+  .has-data #drop-area { flex-wrap: wrap; gap: 12px; }
+  .has-data .file-info { flex-basis: calc(100% - 52px); }
+  .has-data .primary { width: 100%; }
+  .controls { gap: 12px; padding: 10px; }
+  .controls label { font-size: 12px; }
+  .drop-title { font-size: 20px; }
+  .tabs button { font-size: 11px; }
+  .tabs button:not(.excluded-tab) { flex-basis: 30%; }
+  section h2 { flex-wrap: wrap; font-size: 18px; }
+  section h2 small { font-size: 12px; }
 }
 
-@media (min-width: 901px) and (max-width: 1350px), (max-width: 680px) {
-  #throughputTabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 501px) {
+  .ticket-list th:not(:first-child) { width: 98px; }
+  .ticket-list th:nth-child(4) { width: 84px; }
+  .ticket-list th:last-child { width: 72px; }
+}
+@media (max-width: 500px) {
+  .ticket-list tr { display: grid; grid-template-columns: auto auto 1fr 54px; align-items: center; }
+  .ticket-list th, .ticket-list td { padding: 5px 6px; border: 0; }
+  .ticket-list th:first-child::after { content: ' · Start → End · Cycle time'; font-weight: 400; }
+  .ticket-list th:not(:first-child):not(:last-child) { display: none; }
+  .ticket-list thead { position: sticky; top: 0; z-index: 1; background: #eaf1ec; }
+  .ticket-list thead th { font-size: 11px; }
+  .ticket-list tr > :first-child { grid-column: 1 / 4; font-weight: 650; }
+  .ticket-list tr > :last-child { grid-column: 4; grid-row: 1 / 3; }
+  .ticket-list tbody tr { background: white; border-top: 1px solid var(--line); }
+  .ticket-list tbody td { background: transparent; }
+  .ticket-list td:nth-child(2)::after { content: ' →'; }
+  .ticket-list td:nth-child(4)::after { content: ' d'; }
+  .ticket-list td:nth-child(n+2) { padding-top: 0; color: var(--muted); font-size: 12px; }
 }
 </style>
 </head>
 <body>
-  <h1>Cycle Time Histogram &amp; Throughput Dashboard</h1>
-  <p id="file-summary" hidden>Showing <strong id="fileName"></strong></p>
-  <button type="button" id="drop-area">Drop a .xlsx or .csv file here, or click to choose a file</button>
-  <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
-  <p id="status" role="status">Use a header row followed by ticket name, start date and end date.</p>
+  <header class="masthead">
+    <div class="wrap">
+      <span class="brand">Atemix</span>
+      <h1>Cycle Time &amp; Throughput</h1>
+      <span class="privacy">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M12 3 4 6v5c0 5 4 8.5 8 10 4-1.5 8-5 8-10V6zM8.5 12l2.5 2.5 4.5-5"/>
+        </svg>
+        Files stay on this device
+      </span>
+    </div>
+  </header>
 
   <dialog id="skippedDialog" aria-labelledby="skippedTitle" aria-describedby="skippedFile">
     <header>
@@ -175,13 +327,49 @@ td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
     <div class="raw-rows" tabindex="0" role="region" aria-label="Original import values"></div>
   </dialog>
 
-  <main>
-    <section id="histogram">
-      <h2>Cycle Time Histogram</h2>
+  <main class="wrap">
+    <div id="drop-area" class="panel">
+      <svg class="icon file-icon" aria-hidden="true" viewBox="0 0 48 48">
+        <path d="M11 4h16l10 10v26a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="#ecf6ef"/>
+        <path d="M27 4v10h10M14 21h15M14 27h10M14 33h6"/>
+        <circle cx="36" cy="35" r="11" fill="currentColor"/>
+        <path stroke="white" d="M36 40V30m-4 4 4-4 4 4"/>
+      </svg>
+      <div class="file-info">
+        <h2 class="drop-title">Drop your ticket export here</h2>
+        <h2 id="file-summary" hidden><span id="fileName"></span></h2>
+        <p id="status" role="status">Use a CSV or Excel (.xlsx) file with ticket names, start dates and end dates.</p>
+      </div>
+      <button type="button" id="chooseFile" class="primary">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 9H4a1 1 0 0 1-1-1Z"/>
+        </svg>
+        <span>Choose file</span>
+      </button>
+      <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
+    </div>
+
+    <section id="histogram" class="panel">
+      <h2>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M2 20h20M4 20v-8h4V5h4v4h4v6h4v5M8 12v8m4-11v11m4-5v5"/>
+        </svg>
+        Cycle Time Histogram
+        <small></small>
+      </h2>
       <div id="controls" class="controls">
         <label>Percentile <input type="number" id="percentileInput" value="80" min="1" max="100" required></label>
         <label>Buckets <input type="number" id="bucketCountInput" value="5" min="1" max="20" required></label>
-        <label><input type="checkbox" id="includeWeekendsCheckbox"> Include Weekends</label>
+        <label><input type="checkbox" id="includeWeekendsCheckbox"> Include weekends</label>
+      </div>
+      <div class="preview">
+        <svg viewBox="0 0 300 116" aria-hidden="true">
+          <path class="grid" d="M4 24h292M4 51h292M4 78h292M4 105h292"/>
+          <path class="bars" d="M23 105V78h21v27zm26 0V52h21v53zm26 0V25h21v80zm26 0V12h21v93zm26 0V32h21v73zm26 0V48h21v57zm26 0V67h21v38zm26 0V79h21v26zm26 0V86h21v19zm26 0V94h21v11z"/>
+          <path class="reference" d="M189 7v99"/>
+          <circle cx="189" cy="67" r="4"/>
+        </svg>
+        <p>See how long tickets take from start to finish.</p>
       </div>
       <div class="plot">
         <canvas id="histogramChart" aria-label="Ticket count by cycle time in days"></canvas>
@@ -190,11 +378,26 @@ td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
       <div id="tabs" class="tabs" role="group" aria-label="Cycle time ranges in days"></div>
       <div id="tabContents" class="ticket-list"></div>
     </section>
-    <section id="throughput">
-      <h2>Throughput</h2>
+    <section id="throughput" class="panel">
+      <h2>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 3v17h18M8 16v-6m5 6V5m5 11V8"/>
+        </svg>
+        Throughput
+        <small></small>
+      </h2>
       <div class="controls">
         <label>Weeks per bucket <input type="number" id="weeksPerBucket" value="2" min="1" max="5200" required></label>
         <label>Average over last <input type="number" id="averageBuckets" value="3" min="1" max="6" required> buckets</label>
+      </div>
+      <div class="preview">
+        <svg viewBox="0 0 300 116" aria-hidden="true">
+          <path class="grid" d="M4 24h292M4 51h292M4 78h292M4 105h292"/>
+          <path class="bars" d="M22 105V68h30v37zm45 0V39h30v66zm45 0V57h30v48zm45 0V18h30v87zm45 0V43h30v62zm45 0V28h30v77z"/>
+          <path class="reference" d="M5 46h290"/>
+          <circle cx="172" cy="46" r="4"/>
+        </svg>
+        <p>Compare the number of tickets completed in each period.</p>
       </div>
       <div class="plot">
         <canvas id="throughputChart" aria-label="Completed tickets in the last six periods"></canvas>
@@ -508,76 +711,108 @@ const Metrics = (() => {
   const shortDate = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'short', timeZone: 'UTC'
   });
+  const fullDate = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+  });
+  const ticketCount = count => `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+  const marker = {
+    type: 'line',
+    borderColor: '#b45520',
+    borderWidth: 2,
+    borderDash: [5, 4]
+  };
+  const markerLabel = {
+    display: true,
+    backgroundColor: '#934414',
+    color: '#fff',
+    borderRadius: 5,
+    padding: { x: 8, y: 5 },
+    font: { size: 12, weight: 600 }
+  };
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = '#50665c';
+  Chart.defaults.borderColor = '#e1eae4';
 
-  function draw(canvas, labels, counts, style, scales, annotations, plugins = {}) {
+  function draw(canvas, labels, counts, scales, annotations, plugins = {}) {
+    const color = getComputedStyle(canvas).getPropertyValue('--accent').trim();
     Chart.getChart(canvas)?.destroy();
     new Chart(canvas, {
       type: 'bar',
-      data: { labels, datasets: [{ label: 'Tickets', data: counts, ...style }] },
+      data: {
+        labels,
+        datasets: [{
+          label: 'Tickets', data: counts, backgroundColor: color,
+          borderRadius: 5, maxBarThickness: 82
+        }]
+      },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales,
-        plugins: { ...plugins, annotation: { annotations } }
+        animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280 },
+        scales: { ...scales, x: { grid: { display: false }, ...scales.x } },
+        plugins: {
+          legend: { align: 'start', labels: { usePointStyle: true, pointStyle: 'rectRounded', boxHeight: 10 } },
+          ...plugins,
+          annotation: { annotations }
+        }
       }
     });
   }
 
-  function drawHistogram(canvas, { groups, percentile, value, lineIndex }) {
+  function drawHistogram(canvas, { groups, percentile, value, lineIndex }, summary) {
     const labels = groups.map(group => group.label);
     const counts = groups.map(group => group.tickets.length);
+    summary.textContent = ticketCount(counts.reduce((sum, count) => sum + count, 0));
     const stepSize = Math.ceil(Math.max(...counts) / 5) || 1;
     const line = {
-      type: 'line',
+      ...marker,
       xMin: lineIndex,
       xMax: lineIndex,
-      borderColor: 'red',
-      borderWidth: 2,
-      borderDash: [6, 6],
-      label: { display: true, content: `${percentile}% at ${value}d`, position: 'start' }
+      label: { ...markerLabel, content: `${percentile}% at ${value}d`, position: 'end' }
     };
     draw(canvas, labels, counts,
-      { backgroundColor: 'lightblue' },
-      { y: { beginAtZero: true, ticks: { stepSize } } },
+      {
+        y: { beginAtZero: true, ticks: { stepSize } },
+        x: { title: { display: true, text: 'Cycle time in days' } }
+      },
       { line });
     return groups.map(group => ({ ...group, label: group.label + 'd' }));
   }
 
-  function drawThroughput(canvas, { periods, average, weeksPerBucket, averageBuckets }) {
+  function drawThroughput(canvas, { periods, average, weeksPerBucket, averageBuckets }, summary) {
+    summary.textContent = fullDate.formatRange(periods[0].start, periods[periods.length - 1].end);
     const labels = periods.map(p => `${formatDate(p.start)} to ${formatDate(p.end)}`);
     const counts = periods.map(p => p.tickets.length);
     const avgLine = {
-      type: 'line',
+      ...marker,
       yMin: Number(average),
       yMax: Number(average),
-      borderColor: 'red',
-      borderWidth: 2,
-      borderDash: [6, 4],
       label: {
-        display: true,
-        content: `Avg (last ${averageBuckets}): ${average}`,
-        backgroundColor: 'rgba(255,255,255,0.9)',
-        color: 'red',
-        font: { style: 'italic', weight: 'bold' }
+        ...markerLabel,
+        content: `Avg (last ${averageBuckets}): ${average}`
       }
     };
-    const style = {
-      backgroundColor: 'rgba(75, 192, 75, 0.7)',
-      borderColor: 'rgb(75, 192, 75)',
-      borderWidth: 1
-    };
+    const ranges = periods.map(({ start, end }) => {
+      // The heading carries the years for shorter periods that cross New Year.
+      if (weeksPerBucket < 52 && start.getUTCFullYear() !== end.getUTCFullYear()) {
+        return `${shortDate.format(start)}–${shortDate.format(end)}`;
+      }
+      return shortDate.formatRange(start, end).replace(/\s*–\s*/g, '–');
+    });
     const scales = {
-      y: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: 'Tickets Count' } },
-      x: { title: { display: true, text: `${weeksPerBucket}-week periods` } }
+      y: { beginAtZero: true, ticks: { stepSize: 1 } },
+      x: {
+        title: { display: true, text: `${weeksPerBucket}-week periods` },
+        ticks: { callback: index => ranges[index], maxRotation: 0 }
+      }
     };
     const plugins = {
-      legend: { labels: { boxWidth: 20, color: '#333', font: { size: 14 } } },
       tooltip: { callbacks: { label: context => `Finished: ${context.parsed.y}` } }
     };
-    draw(canvas, labels, counts, style, scales, { avgLine }, plugins);
+    draw(canvas, labels, counts, scales, { avgLine }, plugins);
     return periods.map((period, index) => ({
       tickets: period.tickets,
-      label: shortDate.formatRange(period.start, period.end),
+      label: ranges[index],
       title: labels[index]
     }));
   }
@@ -638,13 +873,13 @@ const Metrics = (() => {
     button.textContent = group.label;
     button.setAttribute('aria-controls', content.id);
     if (group.excluded) button.className = 'excluded-tab';
-    if (group.title) {
+    if (!group.excluded) {
       const count = group.tickets.length;
       const summary = document.createElement('span');
-      summary.textContent = `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+      summary.textContent = ticketCount(count);
       button.append(summary);
-      button.title = group.title;
-      button.setAttribute('aria-label', `${group.title}, ${summary.textContent}`);
+      if (group.title) button.title = group.title;
+      button.setAttribute('aria-label', `${group.title || group.label}, ${summary.textContent}`);
     }
     return button;
   }
@@ -652,6 +887,7 @@ const Metrics = (() => {
   function createView(chartName, drawChart, defaultIndex) {
     const section = document.getElementById(chartName);
     const canvas = section.querySelector('canvas');
+    const summary = section.querySelector('h2 small');
     const empty = section.querySelector('.plot p');
     const tabs = section.querySelector('.tabs');
     const content = section.querySelector('.ticket-list');
@@ -661,7 +897,8 @@ const Metrics = (() => {
       canvas.hidden = !result;
       empty.hidden = Boolean(result);
       if (!result) Chart.getChart(canvas)?.destroy();
-      const groups = result ? drawChart(canvas, result) : [];
+      summary.textContent = '';
+      const groups = result ? drawChart(canvas, result, summary) : [];
       const initial = defaultIndex(groups);
       // Recalculation can move a ticket outside every visible range.
       // Its checkbox must still be reachable, even when every row is excluded.
@@ -753,6 +990,7 @@ const Metrics = (() => {
   <script>(() => {
   const dropArea = document.getElementById('drop-area');
   const picker = document.getElementById('fileInput');
+  const chooseFile = document.getElementById('chooseFile');
   const status = document.getElementById('status');
   const percentile = document.getElementById('percentileInput');
   const bucketCount = document.getElementById('bucketCountInput');
@@ -808,6 +1046,9 @@ const Metrics = (() => {
       for (const input of [percentile, bucketCount, weeksPerBucket, averageBuckets]) {
         if (!input.validity.valid) input.value = input.defaultValue;
       }
+      // Reveal both plot containers before Chart.js measures the canvases.
+      document.body.classList.add('has-data');
+      chooseFile.querySelector('span').textContent = 'Change file';
       histogram.reset();
       throughput.reset();
       document.getElementById('fileName').textContent = file.name;
@@ -829,7 +1070,7 @@ const Metrics = (() => {
     }
   }
 
-  dropArea.addEventListener('click', () => picker.click());
+  chooseFile.addEventListener('click', () => picker.click());
   picker.addEventListener('change', () => {
     loadFile(picker.files[0]);
     picker.value = '';
@@ -838,7 +1079,9 @@ const Metrics = (() => {
     event.preventDefault();
     dropArea.classList.add('dragging');
   });
-  dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragging'));
+  dropArea.addEventListener('dragleave', event => {
+    if (!dropArea.contains(event.relatedTarget)) dropArea.classList.remove('dragging');
+  });
   dropArea.addEventListener('drop', event => {
     event.preventDefault();
     dropArea.classList.remove('dragging');

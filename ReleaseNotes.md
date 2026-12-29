@@ -1,5 +1,12 @@
 # Release notes
 
+## 2026-12-29 13:52 - Atemix dashboard refresh
+
+- The dashboard now shares the green styling and compact controls of the other Atemix tools.
+- After import, the file picker collapses to show the active file, import status and a Change file button.
+- See ticket counts on each histogram bucket and the full reporting period above the throughput chart.
+- On phones, ticket dates and cycle time appear below the name so the Exclude checkbox stays in view.
+
 ## 2026-12-29 13:35 - 6dba612 - Review skipped import rows
 
 - Click the skipped-row count after a CSV or Excel import to see the original values and row numbers.
