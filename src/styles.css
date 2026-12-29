@@ -79,7 +79,10 @@ th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
 th { background: #f3f6f8; }
 th:not(:first-child) { width: 5.5em; }
 .ticket-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ticket-name a { color: #075d99; text-underline-offset: 2px; }
+.ticket-name a:hover { color: #003857; }
 .ticket-name span { display: inline-block; }
+.ticket-name a span { text-decoration: underline; }
 th:last-child, td:last-child { width: 5em; text-align: center; }
 td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
 

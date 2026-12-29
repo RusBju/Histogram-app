@@ -112,6 +112,45 @@ test('Each Estonian header can be used alongside existing alternatives', async (
   equal(result.tickets, [{ ...ticket(2, 10), name: 'Õun' }]);
 });
 
+test('CSV and Excel link the name using the first task number in the ID column', async () => {
+  const headers = ['Issue id', 'Nimi', 'Töös oleku kuupäev', 'ID', 'Tehtud kuupäev'];
+  const id = '__export__.project_task_5108_afe94672';
+  const url = 'https://atemix.impactic.net/odoo/all-tasks/5108';
+  const row = ['task_999', 'A', '01.01.2025', id, '09.01.2025'];
+  const result = await csv(headers.join(';') + '\n' + row.join(';'));
+  equal(result.tickets, [{ ...ticket(2, 10), url }]);
+  equal(ticketUrl('7_task_5108_task_921'), url);
+
+  const book = XLSX.utils.book_new();
+  const sheet = XLSX.utils.aoa_to_sheet([headers, ['task_999', 'A', 45658, id, 45666]]);
+  XLSX.utils.book_append_sheet(book, sheet, 'Tickets');
+  const data = XLSX.write(book, { type: 'array', bookType: 'xlsx' });
+  equal(await TicketImport.read(new File([data], 'test.xlsx')), result);
+});
+
+test('Missing or unrelated IDs leave tickets in the charts without a link', async () => {
+  const result = await csv('Name,Start,End,ID\nA,01.01.2025,09.01.2025,\nA,01.01.2025,09.01.2025,project_5108\nA,01.01.2025,09.01.2025,task_invalid_123');
+  equal(result.tickets, [ticket(2, 10), ticket(2, 10), ticket(2, 10)]);
+  equal(ticketUrl(5108), null);
+});
+
+test('Changing the settings controls priority, ID column, link prefix and link visibility', async () => {
+  const { columns, links } = TicketConfig;
+  const sample = 'Nimi,Start,End,Key,External ID\nA,01.01.2025,09.01.2025,B,task_42';
+  try {
+    TicketConfig.columns = { ...columns, name: ['Key', 'Nimi'] };
+    TicketConfig.links = { enabled: true, idColumn: 'External ID', baseUrl: 'https://example.org/tickets/' };
+    const linked = await csv(sample);
+    equal(linked.tickets[0].name, 'B');
+    equal(linked.tickets[0].url, 'https://example.org/tickets/42');
+    TicketConfig.links.enabled = false;
+    equal((await csv(sample)).tickets, [{ ...ticket(2, 10), name: 'B' }]);
+  } finally {
+    TicketConfig.columns = columns;
+    TicketConfig.links = links;
+  }
+});
+
 test('Excel serial dates and equivalent CSV calendar dates produce identical inputs', async () => {
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet([['Ticket', 'Progress', 'End'], ['A', 45658.5, 45666]]);

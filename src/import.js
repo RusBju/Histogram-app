@@ -28,26 +28,28 @@ const TicketImport = (() => {
     return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: false });
   }
 
+  function normalizeHeader(value) {
+    return String(value ?? '').trim().toLowerCase().replace(/^custom field \((.*)\)$/, '$1');
+  }
+
   function columns(header) {
-    const names = header.map(value => String(value ?? '').trim().toLowerCase()
-      .replace(/^custom field \((.*)\)$/, '$1'));
-    function find(...choices) {
+    const names = header.map(normalizeHeader);
+    function find(choices) {
       for (const choice of choices) {
-        const index = names.indexOf(choice);
+        const index = names.indexOf(normalizeHeader(choice));
         if (index !== -1) return index;
       }
       return -1;
     }
 
-    const name = find('nimi', 'issue key', 'key', 'ticket', 'name', 'summary', 'issue id', 'id');
-    const start = find('töös oleku kuupäev', 'in progressi sisenemine', 'in progress',
-      'progress', 'start', 'start date', 'started', 'created', 'created date');
-    const end = find('tehtud kuupäev', 'resolved', 'end', 'end date', 'resolution date',
-      'resolved date', 'completed', 'completed date', 'closed', 'closed date', 'finished');
-    if (name >= 0 && start >= 0 && end >= 0) return { name, start, end };
+    const name = find(TicketConfig.columns.name);
+    const start = find(TicketConfig.columns.start);
+    const end = find(TicketConfig.columns.end);
+    const id = names.indexOf(normalizeHeader(TicketConfig.links.idColumn));
+    if (name >= 0 && start >= 0 && end >= 0) return { name, start, end, id };
 
     // Preserve the original positional layout for custom header names.
-    if (header.length >= 3 && names[1] !== 'issue id') return { name: 0, start: 1, end: 2 };
+    if (header.length >= 3 && names[1] !== 'issue id') return { name: 0, start: 1, end: 2, id };
     throw new Error('Expected ticket, start and end columns. Check the header row.');
   }
 
@@ -92,7 +94,7 @@ const TicketImport = (() => {
 
   function parseRows(rows, parseDate) {
     if (rows.length < 2) throw new Error('Expected a header followed by ticket rows.');
-    const { name, start, end } = columns(rows[0]);
+    const { name, start, end, id } = columns(rows[0]);
     const tickets = [];
     let skipped = 0;
     let reversed = 0;
@@ -112,7 +114,10 @@ const TicketImport = (() => {
         continue;
       }
       if (last < first) reversed++;
-      tickets.push({ name: key, start: first, end: last });
+      const ticket = { name: key, start: first, end: last };
+      const url = ticketUrl(row[id]);
+      if (url) ticket.url = url;
+      tickets.push(ticket);
     }
     if (!tickets.length) {
       throw new Error('No valid tickets. Check column order and dates such as 31.12.2025 or 2025-12-31.');

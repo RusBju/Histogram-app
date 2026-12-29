@@ -77,16 +77,25 @@ const Charts = (() => {
     }));
   }
 
-  function showName(cell, name) {
+  function showName(cell, { name, url }) {
     cell.className = 'ticket-name';
     cell.title = name;
+    let text = cell;
+    if (url) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      cell.append(link);
+      text = link;
+    }
     // Keep later words intact at the ellipsis. A long first word can still be clipped.
     const [first, ...rest] = name.split(/\s+/);
-    cell.textContent = first;
+    text.textContent = first;
     for (const word of rest) {
       const span = document.createElement('span');
       span.textContent = word;
-      cell.append(' ', span);
+      text.append(' ', span);
     }
   }
 
@@ -105,7 +114,7 @@ const Charts = (() => {
     const body = table.createTBody();
     for (const ticket of tickets) {
       const row = body.insertRow();
-      showName(row.insertCell(), ticket.name);
+      showName(row.insertCell(), ticket);
       const values = [formatDate(ticket.start), formatDate(ticket.end), ticket.cycleTime];
       for (const value of values) row.insertCell().textContent = value;
       const checkbox = document.createElement('input');

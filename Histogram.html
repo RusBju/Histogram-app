@@ -4,6 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cycle Time Histogram &amp; Throughput</title>
+  <script>// Dashboard settings. The first matching header in each list wins.
+const TicketConfig = {
+  columns: {
+    name: ['Nimi', 'Issue key', 'Key', 'Ticket', 'Name', 'Summary', 'Issue id', 'ID'],
+    start: ['Töös oleku kuupäev', 'In progressi sisenemine', 'In progress', 'Progress',
+      'Start', 'Start date', 'Started', 'Created', 'Created date'],
+    end: ['Tehtud kuupäev', 'Resolved', 'End', 'End date', 'Resolution date',
+      'Resolved date', 'Completed', 'Completed date', 'Closed', 'Closed date', 'Finished']
+  },
+
+  links: {
+    enabled: true, // Set to false to display plain ticket names.
+    idColumn: 'ID',
+    baseUrl: 'https://atemix.impactic.net/odoo/all-tasks/'
+  }
+};
+
+// Example ID: __export__.project_task_5108_afe94672 → 5108
+function ticketUrl(id) {
+  const { enabled, baseUrl } = TicketConfig.links;
+  if (!enabled || !baseUrl) return null;
+
+  const number = String(id ?? '').match(/task_(\d+)/i)?.[1];
+  return number ? baseUrl + number : null;
+}
+
+</script>
   <style>body {
   margin: 0;
   padding: 20px;
@@ -85,7 +112,10 @@ th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
 th { background: #f3f6f8; }
 th:not(:first-child) { width: 5.5em; }
 .ticket-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ticket-name a { color: #075d99; text-underline-offset: 2px; }
+.ticket-name a:hover { color: #003857; }
 .ticket-name span { display: inline-block; }
+.ticket-name a span { text-decoration: underline; }
 th:last-child, td:last-child { width: 5em; text-align: center; }
 td input[type=checkbox] { margin: 0; vertical-align: middle; cursor: pointer; }
 
@@ -222,26 +252,28 @@ License: MIT
     return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: false });
   }
 
+  function normalizeHeader(value) {
+    return String(value ?? '').trim().toLowerCase().replace(/^custom field \((.*)\)$/, '$1');
+  }
+
   function columns(header) {
-    const names = header.map(value => String(value ?? '').trim().toLowerCase()
-      .replace(/^custom field \((.*)\)$/, '$1'));
-    function find(...choices) {
+    const names = header.map(normalizeHeader);
+    function find(choices) {
       for (const choice of choices) {
-        const index = names.indexOf(choice);
+        const index = names.indexOf(normalizeHeader(choice));
         if (index !== -1) return index;
       }
       return -1;
     }
 
-    const name = find('nimi', 'issue key', 'key', 'ticket', 'name', 'summary', 'issue id', 'id');
-    const start = find('töös oleku kuupäev', 'in progressi sisenemine', 'in progress',
-      'progress', 'start', 'start date', 'started', 'created', 'created date');
-    const end = find('tehtud kuupäev', 'resolved', 'end', 'end date', 'resolution date',
-      'resolved date', 'completed', 'completed date', 'closed', 'closed date', 'finished');
-    if (name >= 0 && start >= 0 && end >= 0) return { name, start, end };
+    const name = find(TicketConfig.columns.name);
+    const start = find(TicketConfig.columns.start);
+    const end = find(TicketConfig.columns.end);
+    const id = names.indexOf(normalizeHeader(TicketConfig.links.idColumn));
+    if (name >= 0 && start >= 0 && end >= 0) return { name, start, end, id };
 
     // Preserve the original positional layout for custom header names.
-    if (header.length >= 3 && names[1] !== 'issue id') return { name: 0, start: 1, end: 2 };
+    if (header.length >= 3 && names[1] !== 'issue id') return { name: 0, start: 1, end: 2, id };
     throw new Error('Expected ticket, start and end columns. Check the header row.');
   }
 
@@ -286,7 +318,7 @@ License: MIT
 
   function parseRows(rows, parseDate) {
     if (rows.length < 2) throw new Error('Expected a header followed by ticket rows.');
-    const { name, start, end } = columns(rows[0]);
+    const { name, start, end, id } = columns(rows[0]);
     const tickets = [];
     let skipped = 0;
     let reversed = 0;
@@ -306,7 +338,10 @@ License: MIT
         continue;
       }
       if (last < first) reversed++;
-      tickets.push({ name: key, start: first, end: last });
+      const ticket = { name: key, start: first, end: last };
+      const url = ticketUrl(row[id]);
+      if (url) ticket.url = url;
+      tickets.push(ticket);
     }
     if (!tickets.length) {
       throw new Error('No valid tickets. Check column order and dates such as 31.12.2025 or 2025-12-31.');
@@ -487,16 +522,25 @@ const Metrics = (() => {
     }));
   }
 
-  function showName(cell, name) {
+  function showName(cell, { name, url }) {
     cell.className = 'ticket-name';
     cell.title = name;
+    let text = cell;
+    if (url) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      cell.append(link);
+      text = link;
+    }
     // Keep later words intact at the ellipsis. A long first word can still be clipped.
     const [first, ...rest] = name.split(/\s+/);
-    cell.textContent = first;
+    text.textContent = first;
     for (const word of rest) {
       const span = document.createElement('span');
       span.textContent = word;
-      cell.append(' ', span);
+      text.append(' ', span);
     }
   }
 
@@ -515,7 +559,7 @@ const Metrics = (() => {
     const body = table.createTBody();
     for (const ticket of tickets) {
       const row = body.insertRow();
-      showName(row.insertCell(), ticket.name);
+      showName(row.insertCell(), ticket);
       const values = [formatDate(ticket.start), formatDate(ticket.end), ticket.cycleTime];
       for (const value of values) row.insertCell().textContent = value;
       const checkbox = document.createElement('input');

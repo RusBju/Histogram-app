@@ -2,6 +2,14 @@
 
 Open **Histogram.html** in a browser. This file works on its own, offline. Drag a CSV or XLSX file onto the drop area or click to choose a file. Ticket data stays in the browser.
 
+## Column priorities and ticket links
+
+Edit [config.js](config.js) for the source version. Run `.\build.ps1` to include the settings in **Histogram.html**. If you have only the standalone file, open it in a text editor and look for **Dashboard settings** near the top. Rebuilding replaces any direct edits to the standalone file.
+
+- In `columns.name`, `columns.start` and `columns.end`, move the preferred header to the first position. Matching ignores capitalization.
+- In `links`, set `enabled` to `false` to turn links off. Change `idColumn` to read another column or `baseUrl` to change the URL prefix.
+- The `ticketUrl(id)` function extracts the digits immediately after `task_`. For example, `__export__.project_task_5108_afe94672` opens `https://atemix.impactic.net/odoo/all-tasks/5108` in a new tab when you click the name. A missing or unrecognized ID leaves the name as plain text.
+
 ## Input
 
 The first row contains headers. Excel imports use the first sheet. Both CSV and Excel prioritize **Nimi** for the ticket name, **Töös oleku kuupäev** for the start and **Tehtud kuupäev** for the end, regardless of column order. Hover over a shortened name in either table to read the full text.
@@ -34,6 +42,7 @@ For compatibility, the original one-day adjustment to numeric Excel dates is als
 
 Open **index.html** to run the editable version directly. No server or package installation is required.
 
+- `config.js` defines column priorities and ticket links.
 - `src/import.js` reads exports and validates ticket rows.
 - `src/metrics.js` calculates durations, histogram groups, percentiles and throughput.
 - `src/charts.js` draws the charts and ticket tables.
