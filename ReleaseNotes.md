@@ -1,6 +1,6 @@
 # Release notes
 
-## 2026-12-29 13:52 - Atemix dashboard refresh
+## 2026-12-29 13:52 - 551bb2e - Atemix dashboard refresh
 
 - The dashboard now shares the green styling and compact controls of the other Atemix tools.
 - After import, the file picker collapses to show the active file, import status and a Change file button.
